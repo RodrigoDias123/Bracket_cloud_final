@@ -19,6 +19,11 @@ COPY frontend/ ./
 # Endereço da API. Fica gravado no JavaScript durante o build e é público:
 # nunca pôr aqui um segredo.
 ARG VITE_API_BASE_URL=/api
+
+# Chave pública de testes do hCaptcha, a mesma que a Bracket usa em desenvolvimento.
+# Sem ela o captcha não aparece e a API recusa o registo de utilizadores.
+ARG VITE_HCAPTCHA_SITE_KEY=10000000-ffff-ffff-ffff-000000000001
+
 RUN pnpm run build
 
 # --- Stage 2: só o nginx e o site ---
