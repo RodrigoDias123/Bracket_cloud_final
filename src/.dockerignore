@@ -1,0 +1,28 @@
+# Ficheiro nosso, não é da Bracket. Vale para as duas imagens: o contexto de build é src/.
+# O **/ apanha também as subpastas.
+
+# Git
+**/.git
+
+# Segredos
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Dependências: são instaladas dentro da imagem.
+**/node_modules
+**/.venv
+
+# Resultados de builds e caches
+**/dist
+**/build
+**/__pycache__
+**/*.pyc
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/coverage
+
+# O uv.lock, o pnpm-lock.yaml e o backend/tests não estão aqui de propósito: o build precisa deles.

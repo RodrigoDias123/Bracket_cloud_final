@@ -1,0 +1,30 @@
+# Segredos: só os .example vão para o Git.
+.env
+.env.*
+!.env.example
+!src/frontend/.env.development
+*.pem
+*.key
+
+# Valores do Terraform: dev.tfvars e prod.tfvars não têm segredos e são entregues.
+*.tfvars
+*.tfvars.json
+!dev.tfvars
+!prod.tfvars
+
+# Estado e ficheiros locais do Terraform. O estado tem os certificados em texto simples.
+# O .terraform.lock.hcl não está aqui de propósito: tem de ser entregue.
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+.terraform/
+*.tfplan
+crash.log
+crash.*.log
+
+# Acesso ao cluster.
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+.kube/
+.minikube/
