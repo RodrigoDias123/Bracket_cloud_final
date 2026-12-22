@@ -1,0 +1,59 @@
+// Ambiente de trabalho do projeto Bracket: Docker, minikube, kubectl, Helm, Terraform e Trivy.
+// Abrir no VS Code com a extensão Dev Containers e escolher "Reopen in Container".
+{
+	"name": "Bracket",
+	"image": "mcr.microsoft.com/devcontainers/base:bookworm",
+
+	"features": {
+		// Um Docker próprio dentro do contentor. Assim o minikube, o Compose e os
+		// comandos do terminal estão na mesma rede e o localhost funciona.
+		"ghcr.io/devcontainers/features/docker-in-docker:2": {},
+
+		// O kubectl tem a versão do Kubernetes usada no curso.
+		"ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
+			"version": "1.37.2",
+			"helm": "4.3.3",
+			"minikube": "1.39.0"
+		},
+
+		// O curso exige Terraform ~> 1.17.0.
+		"ghcr.io/devcontainers/features/terraform:1": {
+			"version": "1.17.3",
+			"tflint": "none",
+			"terragrunt": "none"
+		},
+
+		"ghcr.io/dhoeric/features/trivy:1": {
+			"version": "0.77.0"
+		}
+	},
+
+	// O minikube guarda aqui os dados dos clusters. O volume é só deste projeto,
+	// para não se misturar com os clusters dos exercícios do curso.
+	"containerEnv": {
+		"MINIKUBE_HOME": "/home/vscode/.minikube-bracket"
+	},
+	"mounts": [
+		"source=bracket-minikube-${devcontainerId},target=/home/vscode/.minikube-bracket,type=volume"
+	],
+
+	// Portas que o VS Code passa para o browser do PC.
+	"forwardPorts": [8080, 8400],
+	"portsAttributes": {
+		"8080": { "label": "Bracket (site)", "requireLocalPort": true },
+		"8400": { "label": "API no Compose", "requireLocalPort": true }
+	},
+
+	"postCreateCommand": "bash .devcontainer/setup.sh",
+
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"anthropic.claude-code",
+				"hashicorp.terraform",
+				"ms-azuretools.vscode-docker",
+				"ms-kubernetes-tools.vscode-kubernetes-tools"
+			]
+		}
+	}
+}

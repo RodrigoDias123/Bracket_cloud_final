@@ -1,0 +1,2 @@
+# Os scripts correm em Linux: sem isto, o Git no Windows pode trocar os fins de linha e eles falham.
+*.sh text eol=lf
