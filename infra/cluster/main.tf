@@ -10,8 +10,9 @@ resource "minikube_cluster" "this" {
 
   # Sem o Calico, as NetworkPolicies são aceites mas não fazem nada.
   cni = "calico"
-
-  # Cria os volumes da base de dados. O default-storageclass fica de fora de
-  # propósito, para não haver duas StorageClasses por omissão.
-  addons = ["storage-provisioner-rancher"]
+  
+  # O rancher cria os volumes da base de dados. O storage-provisioner é ligado
+  # pelo próprio minikube. O default-storageclass fica de fora de propósito,
+  # para não haver duas StorageClasses por omissão.
+  addons = ["storage-provisioner", "storage-provisioner-rancher"]
 }
