@@ -1,1 +1,66 @@
-# Por fazer na tarefa T3.1.
+# Corre a Bracket na máquina local. As credenciais vêm do .env.
+name: bracket
+
+services:
+  db:
+    image: postgres:18.6-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?falta no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?falta no .env}
+    volumes:
+      # No PostgreSQL 18 o volume monta-se aqui, e não em /var/lib/postgresql/data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Os $$ fazem o contentor ler a variável, em vez do Compose.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: src
+      dockerfile: ../api/Dockerfile
+    environment:
+      # O modo por omissão traz credenciais conhecidas, por isso não o usamos.
+      ENVIRONMENT: PRODUCTION
+      API_PREFIX: /api
+      # O endereço que o browser usa para abrir o frontend.
+      CORS_ORIGINS: http://localhost:3000
+      PG_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET:?falta no .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?falta no .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?falta no .env}
+    ports:
+      - "8400:8400"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8400/api/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+  frontend:
+    build:
+      context: src
+      dockerfile: ../frontend/Dockerfile
+      args:
+        # Aqui não há Gateway: o browser fala com a API noutra porta.
+        VITE_API_BASE_URL: http://localhost:8400/api
+    ports:
+      - "3000:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
