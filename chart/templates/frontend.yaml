@@ -1,0 +1,72 @@
+# O site da Bracket, servido pelo nginx. Não precisa de ConfigMap nem de Secret:
+# o endereço da API (/api) ficou gravado no JavaScript durante o build.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bracket-frontend
+  labels:
+    app: bracket-frontend
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: bracket-frontend
+  template:
+    metadata:
+      labels:
+        app: bracket-frontend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # O UID do frontend/Dockerfile.
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: {{ required "falta frontend.image" .Values.frontend.image | quote }}
+          # A imagem já está no cluster, não existe na internet.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # Se falhar, o Pod deixa de receber pedidos.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Se falhar três vezes seguidas, o contentor é reiniciado.
+          # Não há startupProbe porque o nginx abre em menos de um segundo.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+---
+# Endereço fixo do site dentro do cluster. Reparte os pedidos pelas réplicas.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bracket-frontend
+  labels:
+    app: bracket-frontend
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: bracket-frontend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -126,6 +126,11 @@ resource "helm_release" "bracket" {
       replicas  = var.api_replicas
       resources = var.api_resources
     }
+    frontend = {
+      image     = docker_image.bracket["frontend"].name
+      replicas  = var.frontend_replicas
+      resources = var.frontend_resources
+    }
   })]
 
   # As imagens, os tipos da Gateway API e os Secrets têm de existir antes da aplicação.

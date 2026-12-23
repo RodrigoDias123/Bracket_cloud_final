@@ -32,6 +32,18 @@ api:
       cpu: "1"
       memory: 512Mi
 
+frontend:
+  # Vem do Terraform, porque a tag muda com o código.
+  image: ""
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
 # Job que prepara a base de dados.
 setup:
   resources:

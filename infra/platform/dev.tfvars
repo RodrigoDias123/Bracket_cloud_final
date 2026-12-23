@@ -17,5 +17,12 @@ api_resources = {
   limits   = { cpu = "1", memory = "512Mi" }
 }
 
+# Frontend.
+frontend_replicas = 1
+frontend_resources = {
+  requests = { cpu = "50m", memory = "32Mi" }
+  limits   = { cpu = "250m", memory = "128Mi" }
+}
+
 # Conta de administrador. A password está em dev.secret.tfvars.
 admin_email = "admin@example.org"

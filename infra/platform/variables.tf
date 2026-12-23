@@ -81,3 +81,16 @@ variable "api_resources" {
     limits   = object({ cpu = string, memory = string })
   })
 }
+
+variable "frontend_replicas" {
+  description = "Número de Pods do frontend."
+  type        = number
+}
+
+variable "frontend_resources" {
+  description = "CPU e memória reservadas (requests) e máximas (limits) de cada Pod do frontend."
+  type = object({
+    requests = object({ cpu = string, memory = string })
+    limits   = object({ cpu = string, memory = string })
+  })
+}
