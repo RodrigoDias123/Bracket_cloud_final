@@ -1,4 +1,3 @@
-# Por fazer na tarefa T5.1.
 variable "namespace" {
   description = "Namespace onde corre a aplicação."
   type        = string

@@ -1,2 +1,2 @@
-# Ambiente dev. Os segredos ficam em dev.secret.tfvars, fora do Git.
+# Ambiente dev. Os segredos são passados no terminal, com variáveis TF_VAR_.
 namespace = "bracket"
