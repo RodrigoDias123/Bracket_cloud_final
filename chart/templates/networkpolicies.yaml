@@ -1,0 +1,90 @@
+# Sem políticas, qualquer Pod do cluster chega à base de dados.
+# Aqui nega-se toda a entrada no namespace. As políticas seguintes abrem só o necessário.
+# A saída fica livre, por isso o DNS continua a funcionar.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  # Vazio quer dizer todos os Pods do namespace.
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# O proxy do Envoy pode chegar ao site.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-envoy-to-frontend
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: bracket-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Os dois seletores juntos: só o proxy do nosso Gateway, e só nesse namespace.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: bracket
+      ports:
+        # A porta do Pod, não a do Service.
+        - protocol: TCP
+          port: 8080
+---
+# O proxy do Envoy pode chegar à API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-envoy-to-api
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: bracket-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: bracket
+      ports:
+        - protocol: TCP
+          port: 8400
+---
+# Só a API e o Job que a prepara podem chegar à base de dados.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-db
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: bracket-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["bracket-api", "bracket-setup"]
+      ports:
+        - protocol: TCP
+          port: 5432
