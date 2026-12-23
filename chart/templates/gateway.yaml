@@ -1,0 +1,47 @@
+# A entrada da aplicação. O Envoy Gateway lê estes objetos e cria o proxy.
+# O Service do proxy é interno: chega-se a ele com port-forward.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: bracket
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        # Por omissão seria LoadBalancer, que no minikube fica à espera de um endereço externo.
+        type: ClusterIP
+---
+# Diz que os Gateways desta classe são tratados pelo Envoy Gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: bracket
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: bracket
+  labels:
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: bracket
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: bracket
+  listeners:
+    # HTTP simples, sem TLS, como pede o enunciado.
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
