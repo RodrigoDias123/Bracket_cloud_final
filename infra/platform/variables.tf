@@ -46,3 +46,20 @@ variable "db_resources" {
     limits   = object({ cpu = string, memory = string })
   })
 }
+
+variable "db_name" {
+  description = "Nome da base de dados."
+  type        = string
+  default     = "bracket"
+}
+
+variable "db_user" {
+  description = "Utilizador da base de dados."
+  type        = string
+  default     = "bracket"
+}
+
+variable "admin_email" {
+  description = "Email da conta de administrador criada no primeiro arranque."
+  type        = string
+}

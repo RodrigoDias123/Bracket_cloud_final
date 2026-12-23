@@ -7,3 +7,6 @@ db_resources = {
   requests = { cpu = "100m", memory = "128Mi" }
   limits   = { cpu = "500m", memory = "512Mi" }
 }
+
+# Conta de administrador. A password está em dev.secret.tfvars.
+admin_email = "admin@example.org"

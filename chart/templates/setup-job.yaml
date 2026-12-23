@@ -1,0 +1,71 @@
+# O script vai num ConfigMap para não alterar o código da Bracket.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bracket-setup
+  labels:
+    app: bracket-setup
+    {{- include "bracket.labels" . | nindent 4 }}
+data:
+  prepare_db.py: |
+    {{- .Files.Get "files/prepare_db.py" | nindent 4 }}
+---
+# Cria as tabelas uma só vez. Sem isto, duas réplicas da API a arrancar juntas
+# tentavam criar as mesmas tabelas e uma falhava.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # Um Job não se pode alterar. Com a tag no nome, cada versão da API cria um novo.
+  name: bracket-setup-{{ .Values.api.image | splitList ":" | last }}
+  labels:
+    app: bracket-setup
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  # Tenta de novo enquanto a base de dados não estiver pronta.
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: bracket-setup
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        # O UID do api/Dockerfile.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: setup
+          image: {{ required "falta api.image" .Values.api.image | quote }}
+          # A imagem já está no cluster, não existe na internet.
+          imagePullPolicy: IfNotPresent
+          workingDir: /app
+          command: ["python", "/setup/prepare_db.py"]
+          env:
+            - name: ENVIRONMENT
+              value: PRODUCTION
+            # Para o Python encontrar o pacote bracket.
+            - name: PYTHONPATH
+              value: /app
+          envFrom:
+            - secretRef:
+                name: bracket-api-secret
+            - secretRef:
+                name: bracket-admin-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.setup.resources | nindent 12 }}
+          volumeMounts:
+            - name: script
+              mountPath: /setup
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: bracket-setup

@@ -10,17 +10,6 @@ data:
   POSTGRES_USER: {{ .Values.database.user | quote }}
   POSTGRES_DB: {{ .Values.database.name | quote }}
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: bracket-db
-  labels:
-    app: bracket-db
-    {{- include "bracket.labels" . | nindent 4 }}
-type: Opaque
-stringData:
-  POSTGRES_PASSWORD: {{ required "falta database.password" .Values.database.password | quote }}
----
 # Service headless: não tem IP próprio, o nome bracket-db vai dar diretamente ao Pod.
 apiVersion: v1
 kind: Service
@@ -76,7 +65,7 @@ spec:
             - configMapRef:
                 name: bracket-db
             - secretRef:
-                name: bracket-db
+                name: bracket-db-secret
           ports:
             - name: postgres
               containerPort: 5432

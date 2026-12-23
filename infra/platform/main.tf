@@ -103,6 +103,9 @@ resource "helm_release" "bracket" {
   namespace = kubernetes_namespace_v1.bracket.metadata[0].name
   timeout   = 600
 
+  # Só termina quando o Job que prepara a base de dados também acabar.
+  wait_for_jobs = true
+
   values = [yamlencode({
     # O Terraform não repara em mudanças nos ficheiros de um chart local.
     # Este resumo muda com eles e obriga a atualizar. O chart não o usa.
@@ -111,19 +114,21 @@ resource "helm_release" "bracket" {
     ]))
 
     database = {
+      name      = var.db_name
+      user      = var.db_user
       storage   = { size = var.db_storage_size }
       resources = var.db_resources
     }
+
+    api = { image = docker_image.bracket["api"].name }
   })]
 
-  # Os segredos vão à parte, para não aparecerem no plan.
-  set_sensitive = [
-    {
-      name  = "database.password"
-      value = var.db_password
-    },
+  # As imagens, os tipos da Gateway API e os Secrets têm de existir antes da aplicação.
+  depends_on = [
+    null_resource.load_image,
+    helm_release.envoy_gateway,
+    kubernetes_secret_v1.db,
+    kubernetes_secret_v1.api,
+    kubernetes_secret_v1.admin,
   ]
-
-  # As imagens e os tipos da Gateway API têm de existir antes da aplicação.
-  depends_on = [null_resource.load_image, helm_release.envoy_gateway]
 }

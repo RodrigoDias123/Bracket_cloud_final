@@ -1,10 +1,9 @@
 # Valores por omissão. O Terraform substitui os que mudam entre dev e prod.
+# As passwords não estão no chart: o Terraform cria os Secrets em infra/platform/secrets.tf.
 database:
   image: postgres:18.6-alpine
   name: bracket
   user: bracket
-  # Vem sempre do Terraform. Nunca escrever aqui uma password.
-  password: ""
   storage:
     # Indicada pelo nome, porque o cluster não tem uma StorageClass por omissão.
     className: local-path
@@ -13,6 +12,20 @@ database:
     requests:
       cpu: 100m
       memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+api:
+  # Vem do Terraform, porque a tag muda com o código.
+  image: ""
+
+# Job que prepara a base de dados.
+setup:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
     limits:
       cpu: 500m
       memory: 512Mi
