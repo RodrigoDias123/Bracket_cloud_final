@@ -3,6 +3,12 @@ variable "namespace" {
   type        = string
 }
 
+variable "envoy_gateway_version" {
+  description = "Versão do chart do Envoy Gateway."
+  type        = string
+  default     = "v1.9.3"
+}
+
 # Segredos: sem default, para o Terraform nunca usar um valor escrito no Git.
 variable "db_password" {
   description = "Password da base de dados. Só letras e números, porque entra num URL."
@@ -25,4 +31,5 @@ variable "admin_password" {
   description = "Password da conta de administrador criada no primeiro arranque."
   type        = string
   sensitive   = true
+
 }
