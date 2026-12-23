@@ -34,3 +34,64 @@ resource "helm_release" "envoy_gateway" {
   # Segundos à espera de que os Pods fiquem prontos. A primeira vez descarrega a imagem.
   timeout = 600
 }
+
+locals {
+  repo_root = abspath("${path.module}/../..")
+
+  # Cada imagem e a pasta de src/ de onde vem o seu código.
+  images = {
+    api      = "backend"
+    frontend = "frontend"
+  }
+
+  # Resumo do conteúdo: muda quando muda o código, o Dockerfile ou o .dockerignore.
+  image_hashes = {
+    for name, folder in local.images : name => sha1(join("", concat(
+      [
+        filesha1("${local.repo_root}/${name}/Dockerfile"),
+        filesha1("${local.repo_root}/src/.dockerignore"),
+      ],
+      [
+        for f in fileset("${local.repo_root}/src/${folder}", "**") :
+        "${f}:${filesha1("${local.repo_root}/src/${folder}/${f}")}"
+      ],
+    )))
+  }
+
+  # Por exemplo, bracket-api:3f2a9c1b7d4e. Os Pods vão usar estes nomes.
+  image_names = {
+    for name, hash in local.image_hashes : name => "bracket-${name}:${substr(hash, 0, 12)}"
+  }
+}
+
+# Constrói as duas imagens. O contexto é src/ e o Dockerfile está fora dele.
+resource "docker_image" "bracket" {
+  for_each = local.image_names
+
+  name = each.value
+
+  build {
+    context    = "${local.repo_root}/src"
+    dockerfile = "${local.repo_root}/${each.key}/Dockerfile"
+  }
+
+  # Obriga a construir de novo quando o conteúdo muda.
+  triggers = {
+    content = local.image_hashes[each.key]
+  }
+}
+
+# O minikube não vê as imagens do Docker local, por isso é preciso copiá-las.
+resource "null_resource" "load_image" {
+  for_each = docker_image.bracket
+
+  triggers = {
+    image_id = each.value.image_id
+    cluster  = local.cluster.cluster_name
+  }
+
+  provisioner "local-exec" {
+    working_dir = local.repo_root
+    command     = "./scripts/load-image.sh ${local.cluster.cluster_name} ${each.value.name}"
+  }
+}

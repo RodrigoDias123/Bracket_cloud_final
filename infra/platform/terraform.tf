@@ -11,6 +11,14 @@ terraform {
       source  = "hashicorp/helm"
       version = "3.3.0"
     }
+    docker = {
+      source  = "kreuzwerker/docker"
+      version = "4.7.0"
+    }
+    null = {
+      source  = "hashicorp/null"
+      version = "3.3.2"
+    }
   }
 }
 
