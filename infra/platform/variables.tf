@@ -63,3 +63,8 @@ variable "admin_email" {
   description = "Email da conta de administrador criada no primeiro arranque."
   type        = string
 }
+
+variable "site_url" {
+  description = "Endereço que o browser usa para abrir o site, sem barra no fim."
+  type        = string
+}

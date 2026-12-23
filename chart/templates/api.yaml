@@ -1,0 +1,17 @@
+# Configuração da API que não é segredo. As passwords estão no Secret bracket-api-secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bracket-api
+  labels:
+    app: bracket-api
+    {{- include "bracket.labels" . | nindent 4 }}
+data:
+  # O modo por omissão da Bracket traz credenciais conhecidas, por isso não o usamos.
+  ENVIRONMENT: PRODUCTION
+  # O site e a API têm o mesmo endereço. É este prefixo que os separa.
+  API_PREFIX: /api
+  # Quem prepara a base de dados é o Job.
+  AUTO_RUN_MIGRATIONS: "false"
+  # O endereço que o browser usa para abrir o site.
+  CORS_ORIGINS: {{ required "falta siteUrl" .Values.siteUrl | quote }}
