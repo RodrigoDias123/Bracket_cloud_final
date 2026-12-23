@@ -33,3 +33,16 @@ variable "admin_password" {
   sensitive   = true
 
 }
+
+variable "db_storage_size" {
+  description = "Tamanho do volume da base de dados. Por exemplo, 1Gi."
+  type        = string
+}
+
+variable "db_resources" {
+  description = "CPU e memória reservadas (requests) e máximas (limits) da base de dados."
+  type = object({
+    requests = object({ cpu = string, memory = string })
+    limits   = object({ cpu = string, memory = string })
+  })
+}

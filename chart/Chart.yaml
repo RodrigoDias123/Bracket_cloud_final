@@ -1,1 +1,7 @@
-# Por fazer na tarefa T6.1.
+apiVersion: v2
+name: bracket
+description: Bracket com base de dados, API e frontend
+type: application
+version: 0.1.0
+# Commit da Bracket que está em src/.
+appVersion: "1522734"

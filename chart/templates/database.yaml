@@ -1,0 +1,118 @@
+# Configuração da base de dados que não é segredo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bracket-db
+  labels:
+    app: bracket-db
+data:
+  POSTGRES_USER: {{ .Values.database.user | quote }}
+  POSTGRES_DB: {{ .Values.database.name | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bracket-db
+  labels:
+    app: bracket-db
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: {{ required "falta database.password" .Values.database.password | quote }}
+---
+# Service headless: não tem IP próprio, o nome bracket-db vai dar diretamente ao Pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bracket-db
+  labels:
+    app: bracket-db
+spec:
+  clusterIP: None
+  selector:
+    app: bracket-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+# StatefulSet: o Pod tem sempre o mesmo nome e volta a receber o mesmo volume.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bracket-db
+  labels:
+    app: bracket-db
+spec:
+  serviceName: bracket-db
+  # Só 1: duas réplicas seriam duas bases de dados separadas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bracket-db
+  template:
+    metadata:
+      labels:
+        app: bracket-db
+    spec:
+      # A base de dados não fala com a API do Kubernetes.
+      automountServiceAccountToken: false
+      securityContext:
+        # 70 é o utilizador postgres desta imagem alpine.
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.database.image | quote }}
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: bracket-db
+            - secretRef:
+                name: bracket-db
+          ports:
+            - name: postgres
+              containerPort: 5432
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Dá até 150 segundos para criar a base de dados na primeira vez.
+          # O &pronta guarda este comando e o *pronta repete-o mais abaixo.
+          startupProbe:
+            exec:
+              command: &pronta ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          # Se falhar, o Pod deixa de receber ligações.
+          readinessProbe:
+            exec:
+              command: *pronta
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Se falhar várias vezes seguidas, o contentor é reiniciado.
+          livenessProbe:
+            exec:
+              command: *pronta
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.database.resources | nindent 12 }}
+          volumeMounts:
+            # No PostgreSQL 18 o volume monta-se aqui, e não em /var/lib/postgresql/data.
+            - name: data
+              mountPath: /var/lib/postgresql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.database.storage.className | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.database.storage.size | quote }}

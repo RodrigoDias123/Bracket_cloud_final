@@ -95,3 +95,35 @@ resource "null_resource" "load_image" {
     command     = "./scripts/load-image.sh ${local.cluster.cluster_name} ${each.value.name}"
   }
 }
+
+# A aplicação, instalada com o nosso chart.
+resource "helm_release" "bracket" {
+  name      = "bracket"
+  chart     = "${local.repo_root}/chart"
+  namespace = kubernetes_namespace_v1.bracket.metadata[0].name
+  timeout   = 600
+
+  values = [yamlencode({
+    # O Terraform não repara em mudanças nos ficheiros de um chart local.
+    # Este resumo muda com eles e obriga a atualizar. O chart não o usa.
+    chartHash = sha1(join("", [
+      for f in fileset("${local.repo_root}/chart", "**") : filesha1("${local.repo_root}/chart/${f}")
+    ]))
+
+    database = {
+      storage   = { size = var.db_storage_size }
+      resources = var.db_resources
+    }
+  })]
+
+  # Os segredos vão à parte, para não aparecerem no plan.
+  set_sensitive = [
+    {
+      name  = "database.password"
+      value = var.db_password
+    },
+  ]
+
+  # As imagens e os tipos da Gateway API têm de existir antes da aplicação.
+  depends_on = [null_resource.load_image, helm_release.envoy_gateway]
+}
