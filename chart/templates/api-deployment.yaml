@@ -1,0 +1,106 @@
+# A API da Bracket. A configuração está em api.yaml e no Secret bracket-api-secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bracket-api
+  labels:
+    app: bracket-api
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      app: bracket-api
+  template:
+    metadata:
+      labels:
+        app: bracket-api
+      annotations:
+        # Mudar um ConfigMap não reinicia os Pods. Este resumo muda com ele e obriga a isso.
+        checksum/config: {{ include (print $.Template.BasePath "/api.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # O UID do api/Dockerfile.
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Espera que o Job acabe de preparar a base de dados. Só depois a API arranca.
+        - name: wait-for-db
+          image: {{ required "falta api.image" .Values.api.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - until alembic current --check-heads; do echo "À espera da base de dados"; sleep 3; done
+          envFrom:
+            - configMapRef:
+                name: bracket-api
+            - secretRef:
+                name: bracket-api-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      containers:
+        - name: api
+          image: {{ .Values.api.image | quote }}
+          # A imagem já está no cluster, não existe na internet.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8400
+          envFrom:
+            - configMapRef:
+                name: bracket-api
+            - secretRef:
+                name: bracket-api-secret
+          # Dá até 60 segundos para a API abrir. Até lá, as outras duas não contam.
+          startupProbe:
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          # Se falhar, o Pod deixa de receber pedidos.
+          readinessProbe:
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Se falhar três vezes seguidas, o contentor é reiniciado.
+          livenessProbe:
+            httpGet:
+              path: /api/ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+---
+# Endereço fixo da API dentro do cluster. Reparte os pedidos pelas réplicas.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bracket-api
+  labels:
+    app: bracket-api
+    {{- include "bracket.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: bracket-api
+  ports:
+    - name: http
+      port: 8400
+      targetPort: http

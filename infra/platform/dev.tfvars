@@ -10,5 +10,12 @@ db_resources = {
   limits   = { cpu = "500m", memory = "512Mi" }
 }
 
+# API.
+api_replicas = 1
+api_resources = {
+  requests = { cpu = "100m", memory = "256Mi" }
+  limits   = { cpu = "1", memory = "512Mi" }
+}
+
 # Conta de administrador. A password está em dev.secret.tfvars.
 admin_email = "admin@example.org"

@@ -121,7 +121,11 @@ resource "helm_release" "bracket" {
     }
 
     siteUrl = var.site_url
-    api     = { image = docker_image.bracket["api"].name }
+    api = {
+      image     = docker_image.bracket["api"].name
+      replicas  = var.api_replicas
+      resources = var.api_resources
+    }
   })]
 
   # As imagens, os tipos da Gateway API e os Secrets têm de existir antes da aplicação.

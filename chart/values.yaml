@@ -23,6 +23,14 @@ database:
 api:
   # Vem do Terraform, porque a tag muda com o código.
   image: ""
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
 
 # Job que prepara a base de dados.
 setup:

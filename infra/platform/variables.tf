@@ -68,3 +68,16 @@ variable "site_url" {
   description = "Endereço que o browser usa para abrir o site, sem barra no fim."
   type        = string
 }
+
+variable "api_replicas" {
+  description = "Número de Pods da API."
+  type        = number
+}
+
+variable "api_resources" {
+  description = "CPU e memória reservadas (requests) e máximas (limits) de cada Pod da API."
+  type = object({
+    requests = object({ cpu = string, memory = string })
+    limits   = object({ cpu = string, memory = string })
+  })
+}
