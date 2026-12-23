@@ -5,6 +5,7 @@ metadata:
   name: bracket-db
   labels:
     app: bracket-db
+    {{- include "bracket.labels" . | nindent 4 }}
 data:
   POSTGRES_USER: {{ .Values.database.user | quote }}
   POSTGRES_DB: {{ .Values.database.name | quote }}
@@ -15,6 +16,7 @@ metadata:
   name: bracket-db
   labels:
     app: bracket-db
+    {{- include "bracket.labels" . | nindent 4 }}
 type: Opaque
 stringData:
   POSTGRES_PASSWORD: {{ required "falta database.password" .Values.database.password | quote }}
@@ -26,6 +28,7 @@ metadata:
   name: bracket-db
   labels:
     app: bracket-db
+    {{- include "bracket.labels" . | nindent 4 }}
 spec:
   clusterIP: None
   selector:
@@ -42,6 +45,7 @@ metadata:
   name: bracket-db
   labels:
     app: bracket-db
+    {{- include "bracket.labels" . | nindent 4 }}
 spec:
   serviceName: bracket-db
   # Só 1: duas réplicas seriam duas bases de dados separadas.
