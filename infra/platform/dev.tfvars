@@ -1,1 +1,2 @@
-# Por fazer na tarefa T5.1.
+# Ambiente dev. Os segredos ficam em dev.secret.tfvars, fora do Git.
+namespace = "bracket"

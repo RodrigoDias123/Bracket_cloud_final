@@ -1,1 +1,29 @@
 # Por fazer na tarefa T5.1.
+variable "namespace" {
+  description = "Namespace onde corre a aplicação."
+  type        = string
+}
+
+# Segredos: sem default, para o Terraform nunca usar um valor escrito no Git.
+variable "db_password" {
+  description = "Password da base de dados. Só letras e números, porque entra num URL."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9]+$", var.db_password))
+    error_message = "A db_password só pode ter letras e números e não pode estar vazia."
+  }
+}
+
+variable "jwt_secret" {
+  description = "Chave que assina os logins."
+  type        = string
+  sensitive   = true
+}
+
+variable "admin_password" {
+  description = "Password da conta de administrador criada no primeiro arranque."
+  type        = string
+  sensitive   = true
+}
