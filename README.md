@@ -529,4 +529,137 @@ $ minikube profile list
 
 ## Design decisions
 
+### Kubernetes objects
+
+| Object | Why |
+|---|---|
+| **StatefulSet** for the database | The database keeps data on disk, so its Pod is not interchangeable. The StatefulSet gives it a fixed name, `bracket-db-0`, and its own volume from `volumeClaimTemplates`. A new Pod gets the same volume back. It has one replica, because two would be two separate databases. |
+| **Headless Service** for the database | There is only one Pod, so no load balancing is needed. The name `bracket-db` leads directly to it. |
+| **Deployments** for the API and the frontend | Their Pods are all the same and store no important data, so they can be replaced and scaled freely. |
+| **Services** | Pod addresses change. A Service gives a fixed name and spreads the requests over the replicas. |
+| **Job** for the migrations | With the upstream default, every API replica creates the tables when it starts, and two replicas starting together conflict. The Job does it once. An init container in each API Pod waits until the migrations are complete. The image tag is in the name of the Job, so a new API version runs a new Job. |
+| **GatewayClass, Gateway and HTTPRoutes** | They are the only entrance to the application. `/api` goes to the API and everything else to the frontend. |
+| **EnvoyProxy** | It makes the Service of the proxy a `ClusterIP`. The default, `LoadBalancer`, waits for an external address that minikube does not give. |
+
+### Probes
+
+- **Startup**, on the API and the database: gives them time to start, up to 60 and 150 seconds. Without
+  it, the liveness probe could restart a container that is still starting. nginx starts in less than a
+  second and does not need one.
+- **Readiness**: a Pod that fails stops receiving requests, but is not restarted.
+- **Liveness**: a container that fails several times in a row is restarted.
+
+The API is checked at `/api/ping`, which does not query the database. A short database failure therefore
+does not restart the API. The frontend is checked at `/healthz`, and the database with `pg_isready`.
+
+### Requests and limits
+
+The request is what Kubernetes reserves for a Pod and uses to choose a node. The limit is the maximum:
+above the CPU limit the container is slowed down, above the memory limit it is killed. The limits stop one
+component from taking all the resources of the node.
+
+### Security
+
+- The API, the frontend and the database run as non-root users with numeric UIDs, so that Kubernetes can
+  check `runAsNonRoot`. Privilege escalation is off and all Linux capabilities are dropped.
+- The Pods do not receive a Kubernetes API token, because the application never uses it.
+
+### NetworkPolicies
+
+Without policies, any Pod in the cluster can reach the database. All incoming traffic in the namespace is
+denied, and only these paths are open:
+
+| From | To | Port |
+|---|---|---|
+| Envoy proxy | frontend | 8080 |
+| Envoy proxy | API | 8400 |
+| API and setup Job | database | 5432 |
+
+Outgoing traffic is not restricted, so DNS keeps working. The policies need Calico: without it, Kubernetes
+accepts them but does not enforce them.
+
+### Secrets and configuration
+
+The rule is: if showing the value would do harm, it is a Secret.
+
+| ConfigMap | Secret |
+|---|---|
+| `ENVIRONMENT`, `API_PREFIX`, `AUTO_RUN_MIGRATIONS`, `CORS_ORIGINS` | `JWT_SECRET` |
+| `POSTGRES_USER`, `POSTGRES_DB` | `POSTGRES_PASSWORD` |
+| | `PG_DSN`, because the password is part of the address |
+| | `ADMIN_EMAIL` and `ADMIN_PASSWORD`, given only to the setup Job |
+
+- Terraform creates the Secrets outside the chart, so that the passwords are not stored in the Helm release.
+- The Terraform state does contain them in plain text. This is why the state is never committed.
+- Changing a ConfigMap value of the API restarts its Pods, through a checksum annotation. Changing a
+  Secret does not: the Pods must be restarted.
+
+### Terraform and the chart
+
+- **Two configurations.** A provider cannot connect to a cluster that is created in the same apply.
+  `infra/platform` reads the connection details from the state of `infra/cluster`.
+- **Our own Helm chart.** One `helm_release` installs the whole application. Terraform does not need to
+  know the Gateway API types when it plans, so one apply is enough. `_helpers.tpl` and `.helmignore` come
+  from `helm create`, reduced to what is used. The other templates were written for this project.
+- **Image tags from the content.** The tag is a hash of the source code, the Dockerfile and
+  `.dockerignore`. When one of them changes, the tag changes and Kubernetes starts new Pods.
+- **CoreDNS restart.** In a new cluster, CoreDNS can start before Calico is ready and stay on another
+  network. The Pods then get no DNS answers and the deployment gets stuck. `infra/cluster` waits for
+  Calico and restarts CoreDNS once, with `scripts/restart-dns.sh`.
+- **StorageClass.** `default-storageclass` is off, and the database asks for `local-path` by name. minikube
+  enables that addon by itself in a new cluster, so a second `terraform plan` in `infra/cluster` shows
+  `1 to change`: Terraform turning it off. The application is not affected.
+
+### Application
+
+- **One address for the site and the API.** Both have routes with the same names, such as `/clubs`, and the
+  `/api` prefix separates them. The API address is fixed in the JavaScript at build time. As it is only
+  `/api`, without a host, the same image works in `dev` and `prod`.
+- **Logos are not kept.** The API saves uploaded logos on the disk of its own Pod. They are lost when the Pod
+  is replaced, and with two replicas a logo can be missing in one of them. The brief says they are optional.
+- **hCaptcha test key.** The frontend is built with the public test key that Bracket uses in development.
+  Without it, the captcha does not appear and the API refuses new users. It gives no protection against
+  bots, so a public installation would need its own keys.
+
+### Differences between dev and prod
+
+| | `dev` | `prod` |
+|---|---|---|
+| Cluster | 2 CPUs, 4 GB | 4 CPUs, 8 GB |
+| API and frontend replicas | 1 | 2 |
+| API requests / limits | 100m, 256Mi / 1 CPU, 512Mi | 200m, 384Mi / 1500m, 1Gi |
+| Frontend requests / limits | 50m, 32Mi / 250m, 128Mi | 100m, 64Mi / 500m, 256Mi |
+| Database requests / limits | 100m, 128Mi / 500m, 512Mi | 250m, 256Mi / 1 CPU, 1Gi |
+| Database volume | 1Gi | 2Gi |
+
+`prod` has two replicas so that the application keeps answering when one Pod fails, and more resources
+because more use is expected. Each environment has its own secrets, cluster and state.
+
+### Changes to the upstream code
+
+The code of Bracket was not changed. The only file added to `src/` is `src/.dockerignore`, which both
+images share.
+
+One detail in `api/Dockerfile` comes from the upstream code: the API imports `tests/integration_tests/mocks.py`
+when it starts, so the image includes that file.
+
 ## AI usage
+
+I used Claude Code (Anthropic) during the whole project.
+
+- It wrote most of the first versions of the files: the Dockerfiles, `compose.yaml`, the Terraform
+  configurations, the scripts, the Helm chart and this README. I asked for comments in the code, so that
+  other developers can understand it.
+- It planned the work as a list of small tasks, each one with a command to verify it.
+- It explained the commands and the Kubernetes objects to me, and checked the output of my commands.
+- It wrote the explanations in "Design decisions", based on the choices made during the project.
+- It ran some checks itself: read-only `kubectl` and `terraform` commands, image builds, and tests of the
+  Compose setup and of the README commands.
+- It helped to find errors. When I created `dev` from scratch, the deployment got stuck. The AI found that
+  CoreDNS had started before Calico and proposed `scripts/restart-dns.sh`. I added it, and creating both
+  environments from scratch then worked.
+
+What I changed or decided:
+
+- The Kubernetes Secrets are created by Terraform outside the chart, and not passed to the chart as values.
+- All the work is committed directly to `main`, without squashing, to keep the full history.
