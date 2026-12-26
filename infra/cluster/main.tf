@@ -16,3 +16,16 @@ resource "minikube_cluster" "this" {
   # para não haver duas StorageClasses por omissão.
   addons = ["storage-provisioner", "storage-provisioner-rancher"]
 }
+
+# O CoreDNS pode arrancar antes do Calico e ficar noutra rede.
+# Reinicia-se uma vez, para os Pods conseguirem usar o DNS.
+resource "null_resource" "restart_dns" {
+  triggers = {
+    cluster = minikube_cluster.this.id
+  }
+
+  provisioner "local-exec" {
+    working_dir = abspath("${path.module}/../..")
+    command     = "./scripts/restart-dns.sh ${minikube_cluster.this.cluster_name}"
+  }
+}
